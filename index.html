@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Spell & Grammar Checker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0d0f;
+      --surface: #141417;
+      --panel: #1a1a1f;
+      --border: #2a2a32;
+      --accent: #c8b560;
+      --accent-dim: rgba(200, 181, 96, 0.12);
+      --accent-glow: rgba(200, 181, 96, 0.25);
+      --text: #e8e4d9;
+      --muted: #7a7870;
+      --error: #e07070;
+      --success: #70b87e;
+      --warning: #d4935a;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 48px 20px 80px;
+      background-image:
+        radial-gradient(ellipse 80% 40% at 50% -10%, rgba(200,181,96,0.06) 0%, transparent 70%),
+        radial-gradient(ellipse 60% 60% at 100% 80%, rgba(200,181,96,0.03) 0%, transparent 60%);
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 52px;
+      animation: fadeDown 0.7s ease both;
+    }
+
+    header .badge {
+      display: inline-block;
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      padding: 4px 14px;
+      border-radius: 20px;
+      margin-bottom: 18px;
+      background: var(--accent-dim);
+    }
+
+    h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      color: var(--text);
+    }
+
+    h1 span {
+      color: var(--accent);
+    }
+
+    header p {
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 15px;
+      font-weight: 300;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 760px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      animation: fadeUp 0.7s ease 0.1s both;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+    }
+
+    .lang-select {
+      display: flex;
+      gap: 8px;
+    }
+
+    .lang-btn {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .lang-btn.active, .lang-btn:hover {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .char-count {
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 160px;
+      background: var(--surface);
+      border: none;
+      outline: none;
+      resize: vertical;
+      padding: 22px 24px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 16px;
+      line-height: 1.7;
+      color: var(--text);
+      caret-color: var(--accent);
+    }
+
+    textarea::placeholder { color: var(--muted); }
+
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--panel);
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .stats-row {
+      display: flex;
+      gap: 18px;
+    }
+
+    .stat {
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .stat span { color: var(--text); }
+
+    .check-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--accent);
+      color: #0d0d0f;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 24px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 0.02em;
+    }
+
+    .check-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .check-btn:active { transform: translateY(0); }
+    .check-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .check-btn .spinner {
+      width: 14px; height: 14px;
+      border: 2px solid rgba(0,0,0,0.3);
+      border-top-color: #0d0d0f;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+    .check-btn.loading .spinner { display: block; }
+    .check-btn.loading .btn-label { display: none; }
+
+    /* Results */
+    #results {
+      width: 100%;
+      max-width: 760px;
+      margin-top: 28px;
+      animation: fadeUp 0.5s ease both;
+    }
+
+    .result-section {
+      margin-bottom: 24px;
+    }
+
+    .section-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    /* Corrected text display */
+    .corrected-text {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 24px;
+      font-size: 16px;
+      line-height: 1.8;
+      position: relative;
+    }
+
+    .corrected-text .highlight-error {
+      background: rgba(224,112,112,0.15);
+      border-bottom: 2px solid var(--error);
+      border-radius: 3px;
+      color: var(--error);
+      padding: 1px 2px;
+      cursor: help;
+      position: relative;
+    }
+
+    .corrected-text .highlight-fix {
+      background: rgba(112,184,126,0.12);
+      border-bottom: 2px solid var(--success);
+      border-radius: 3px;
+      color: var(--success);
+      padding: 1px 2px;
+    }
+
+    /* Correction cards */
+    .corrections-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .correction-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      transition: border-color 0.2s;
+    }
+
+    .correction-card:hover { border-color: var(--accent); }
+
+    .corr-icon {
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .corr-icon.grammar { background: rgba(200,181,96,0.12); }
+    .corr-icon.spelling { background: rgba(224,112,112,0.12); }
+    .corr-icon.style { background: rgba(90,150,200,0.12); }
+
+    .corr-content { flex: 1; }
+    .corr-type {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .corr-original {
+      font-size: 14px;
+      color: var(--error);
+      text-decoration: line-through;
+      margin-right: 8px;
+    }
+    .corr-arrow { color: var(--muted); margin-right: 8px; font-size: 13px; }
+    .corr-suggestion {
+      font-size: 14px;
+      color: var(--success);
+      font-weight: 500;
+    }
+    .corr-desc {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* Summary bar */
+    .summary-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 22px;
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .summary-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .summary-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+    }
+    .summary-item .label { font-size: 13px; color: var(--muted); }
+    .summary-item .value { font-family: 'DM Mono', monospace; font-size: 14px; color: var(--text); font-weight: 500; }
+
+    .no-errors {
+      text-align: center;
+      padding: 32px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--success);
+    }
+    .no-errors .icon { font-size: 32px; margin-bottom: 10px; }
+    .no-errors p { font-size: 15px; }
+
+    .error-msg {
+      background: rgba(224,112,112,0.08);
+      border: 1px solid rgba(224,112,112,0.3);
+      border-radius: 10px;
+      padding: 14px 18px;
+      color: var(--error);
+      font-size: 14px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes fadeDown { from { opacity:0; transform:translateY(-16px); } to { opacity:1; transform:none; } }
+    @keyframes fadeUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:none; } }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="badge">Powered by Reverso</div>
+  <h1>Spell & <span>Grammar</span> Checker</h1>
+  <p>Detect errors and get intelligent suggestions instantly</p>
+</header>
+
+<div class="card">
+  <div class="card-header">
+    <div class="lang-select">
+      <button class="lang-btn active" data-lang="eng">🇬🇧 English</button>
+      <button class="lang-btn" data-lang="fra">🇫🇷 French</button>
+      <button class="lang-btn" data-lang="deu">🇩🇪 German</button>
+      <button class="lang-btn" data-lang="esp">🇪🇸 Spanish</button>
+    </div>
+    <div class="char-count"><span id="charCount">0</span> chars</div>
+  </div>
+
+  <textarea id="inputText" placeholder="Type or paste your text here to check for spelling and grammar errors…"></textarea>
+
+  <div class="card-footer">
+    <div class="stats-row">
+      <div class="stat">Words: <span id="wordCount">0</span></div>
+      <div class="stat">Sentences: <span id="sentCount">0</span></div>
+    </div>
+    <button class="check-btn" id="checkBtn" onclick="checkSpelling()">
+      <div class="spinner"></div>
+      <span class="btn-label">Check Now →</span>
+    </button>
+  </div>
+</div>
+
+<div id="results"></div>
+
+<script>
+  let selectedLang = 'eng';
+
+  // Language selector
+  document.querySelectorAll('.lang-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedLang = btn.dataset.lang;
+    });
+  });
+
+  // Live stats
+  const textarea = document.getElementById('inputText');
+  textarea.addEventListener('input', updateStats);
+
+  function updateStats() {
+    const text = textarea.value;
+    document.getElementById('charCount').textContent = text.length;
+    const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+    document.getElementById('wordCount').textContent = words;
+    const sentences = text.trim() ? (text.match(/[.!?]+/g) || []).length || 1 : 0;
+    document.getElementById('sentCount').textContent = sentences;
+  }
+
+  // Ctrl+Enter shortcut
+  textarea.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') checkSpelling();
+  });
+
+  async function checkSpelling() {
+    const text = textarea.value.trim();
+    if (!text) return;
+
+    const btn = document.getElementById('checkBtn');
+    btn.disabled = true;
+    btn.classList.add('loading');
+    document.getElementById('results').innerHTML = '';
+
+    try {
+      // Call Reverso directly from the browser — Cloudflare allows browser requests
+      const res = await fetch('https://orthographe.reverso.net/api/v1/Spelling/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          language: selectedLang,
+          text,
+          getCorrectionDetails: true,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        showError('Reverso API returned an error: ' + (data?.message || res.status));
+        return;
+      }
+
+      console.log('Reverso response:', data);
+      renderResults(data, text);
+    } catch (err) {
+      showError('Request failed. Check your internet connection or try again.');
+      console.error(err);
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove('loading');
+    }
+  }
+
+  function buildCorrectedText(originalText, corrections) {
+    if (!corrections || corrections.length === 0) return originalText;
+    
+    let corrected = originalText;
+    
+    if (corrections.some(c => c.offset !== null && c.offset !== undefined)) {
+      const sorted = [...corrections].sort((a, b) => (b.offset || 0) - (a.offset || 0));
+      for (const c of sorted) {
+        if (c.offset !== null && c.offset !== undefined && c.length) {
+          const suggestion = c.suggestions?.[0]?.text || c.mistakeText || '';
+          corrected = corrected.slice(0, c.offset) + suggestion + corrected.slice(c.offset + c.length);
+        }
+      }
+    } else {
+      const sorted = [...corrections].reverse();
+
+      for (const c of sorted) {
+        const suggestion = c.suggestions?.[0]?.text || '';
+        const mistakeText = c.mistakeText || '';
+        const description = `${c.shortDescription || ''} ${c.longDescription || ''} ${c.group || ''}`.toLowerCase();
+
+        if (!suggestion) continue;
+
+        if (mistakeText && corrected.includes(mistakeText)) {
+          corrected = corrected.replace(mistakeText, suggestion);
+          continue;
+        }
+
+        // Missing article / missing word fallback: insert the suggestion after a likely verb.
+        if (description.includes('missing') || c.type === 'Spelling') {
+          const articleMatch = /^(a|an|the)$/i.test(suggestion);
+          if (articleMatch) {
+            const verbCandidates = [
+              'add', 'make', 'give', 'create', 'build', 'insert', 'provide',
+              'allow', 'enable', 'have', 'need', 'get', 'use', 'write', 'show',
+              'revise'
+            ];
+
+            let inserted = false;
+            for (const verb of verbCandidates) {
+              const pattern = new RegExp(`\\b${verb}\\s+([a-z][\\w'-]*(?:\\s+[a-z][\\w'-]*)?)`, 'gi');
+              const matches = [...corrected.matchAll(pattern)];
+              const targetMatch = matches.reverse().find((match) => {
+                const firstWordAfterVerb = (match[1] || '').trim().split(/\s+/)[0].toLowerCase();
+                return !['a', 'an', 'the'].includes(firstWordAfterVerb);
+              });
+
+              if (targetMatch) {
+                corrected = corrected.replace(
+                  targetMatch[0],
+                  targetMatch[0].replace(targetMatch[1], `${suggestion} ${targetMatch[1]}`)
+                );
+                inserted = true;
+                break;
+              }
+            }
+
+            if (inserted) continue;
+          }
+        }
+      }
+    }
+    return corrected;
+  }
+
+  function renderResults(data, originalText = '') {
+    const corrections = data.corrections || [];
+    const stats = data.stats || {};
+    const container = document.getElementById('results');
+
+    if (corrections.length === 0) {
+      container.innerHTML = `
+        <div class="no-errors">
+          <div class="icon">✅</div>
+          <p>No errors found! Your text looks great.</p>
+        </div>`;
+      return;
+    }
+
+    // Build corrected text
+    const correctedText = buildCorrectedText(originalText, corrections);
+
+    // Summary
+    const grammarCount = corrections.filter(c => c.type === 'Grammar').length;
+    const spellingCount = corrections.filter(c => c.type === 'Spelling').length;
+    const otherCount = corrections.length - grammarCount - spellingCount;
+
+    let html = `
+      <div class="result-section">
+        <div class="section-label">Corrected Text</div>
+        <div style="background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; font-size: 15px; line-height: 1.8; color: var(--success); word-wrap: break-word;">
+        ${data.text}
+        </div>
+      </div>
+
+      <div class="result-section">
+        <div class="section-label">Summary</div>
+        <div class="summary-bar">
+          <div class="summary-item">
+            <div class="summary-dot" style="background:var(--accent)"></div>
+            <span class="label">Total Issues</span>
+            <span class="value">${corrections.length}</span>
+          </div>
+          ${grammarCount ? `<div class="summary-item">
+            <div class="summary-dot" style="background:var(--accent)"></div>
+            <span class="label">Grammar</span>
+            <span class="value">${grammarCount}</span>
+          </div>` : ''}
+          ${spellingCount ? `<div class="summary-item">
+            <div class="summary-dot" style="background:var(--error)"></div>
+            <span class="label">Spelling</span>
+            <span class="value">${spellingCount}</span>
+          </div>` : ''}
+          ${otherCount ? `<div class="summary-item">
+            <div class="summary-dot" style="background:#5a96c8"></div>
+            <span class="label">Other</span>
+            <span class="value">${otherCount}</span>
+          </div>` : ''}
+          <div class="summary-item" style="margin-left:auto">
+            <span class="label">Words</span>
+            <span class="value">${stats.wordCount ?? '—'}</span>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // Corrections list
+    html += `<div class="result-section">
+      <div class="section-label">Corrections (${corrections.length})</div>
+      <div class="corrections-list">`;
+
+    corrections.forEach(c => {
+      const suggestions = c.suggestions || [];
+      const topSuggestion = suggestions[0]?.text || '(no suggestion)';
+      const type = c.type || 'Other';
+      const icon = type === 'Grammar' ? '📝' : type === 'Spelling' ? '🔤' : '💡';
+      const iconClass = type === 'Grammar' ? 'grammar' : type === 'Spelling' ? 'spelling' : 'style';
+
+      html += `
+        <div class="correction-card">
+          <div class="corr-icon ${iconClass}">${icon}</div>
+          <div class="corr-content">
+            <div class="corr-type">${type} · ${c.shortDescription || c.group || ''}</div>
+            <div>
+              <span class="corr-original">${escapeHtml(c.mistakeText || '')}</span>
+              <span class="corr-arrow">→</span>
+              <span class="corr-suggestion">${escapeHtml(topSuggestion)}</span>
+            </div>
+            ${c.longDescription ? `<div class="corr-desc">${c.longDescription}</div>` : ''}
+            ${suggestions.length > 1 ? `<div class="corr-desc">Other suggestions: ${suggestions.slice(1,4).map(s=>s.text).join(', ')}</div>` : ''}
+          </div>
+        </div>`;
+    });
+
+    html += `</div></div>`;
+    container.innerHTML = html;
+    container.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function showError(msg) {
+    document.getElementById('results').innerHTML = `<div class="error-msg">⚠️ ${msg}</div>`;
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+</body>
+</html>
